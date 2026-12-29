@@ -1,0 +1,6 @@
+{
+  "manifest_version": 2,
+  "name": "FT test driver (never install in a real Zotero)",
+  "version": "0.0.1",
+  "applications": { "zotero": { "id": "ft-test-driver@changlinwu.zotero", "update_url": "https://example.invalid/u.json", "strict_min_version": "7.0", "strict_max_version": "11.*" } }
+}

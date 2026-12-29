@@ -1,0 +1,53 @@
+<?xml version="1.0"?>
+<!DOCTYPE html>
+<html xmlns="http://www.w3.org/1999/xhtml" lang="zh-CN">
+<head><title>文件搬运</title><meta charset="utf-8"/><link rel="stylesheet" href="transfer.css"/></head>
+<body>
+<aside id="ask" hidden="hidden"><div><b>AI 请求把文件挂回 Zotero</b><p id="askText"></p></div><button id="askYes" class="primary">允许</button><button id="askNo">拒绝</button></aside>
+<main>
+  <h1>文件搬运</h1>
+  <p class="lead">把附件的原文件导出到网盘里的一个文件夹，在另一台电脑上放回同一个附件。只往没有文件的位置放，不覆盖，不删除。</p>
+
+  <section>
+    <h2>传输文件夹</h2>
+    <div class="line"><code id="folder"></code><button id="pick">选择…</button></div>
+    <p class="sub">请在网盘（例如 Google Drive）里建一个专用文件夹，两台电脑选同一个，并设成“可离线使用”。</p>
+    <p class="sub" id="who"></p>
+  </section>
+
+  <section>
+    <h2>这台电脑</h2>
+    <p id="local">正在盘点…</p>
+    <p class="sub" id="warn"></p>
+  </section>
+
+  <section>
+    <h2>导出</h2>
+    <label><input type="radio" name="scope" value="pending_upload" checked="checked"/> Zotero 还没上传的文件</label>
+    <label><input type="radio" name="scope" value="all"/> 所有有文件的 PDF 附件</label>
+    <label><input type="radio" name="scope" value="ids"/> Zotero 主窗口里选中的条目</label>
+    <div class="go"><button id="count">先看看有多少</button><button id="export" class="primary">导出</button><p id="exportMsg"></p></div>
+  </section>
+
+  <section>
+    <h2>挂回</h2>
+    <div class="go"><button id="plan">查看可以挂回什么</button><button id="apply" class="primary" disabled="disabled">挂回</button><p id="planMsg"></p></div>
+    <div id="planList"></div>
+  </section>
+
+  <section>
+    <h2>撤回上次挂回</h2>
+    <p id="last" class="sub">没有可以撤回的挂回。</p>
+    <div class="go"><button id="withdraw" disabled="disabled">撤回…</button><p id="withdrawMsg"></p></div>
+  </section>
+
+  <section>
+    <h2>AI 入口</h2>
+    <p id="ai" class="sub"></p>
+    <label><input type="checkbox" id="auto"/> AI 挂回不用再问我</label>
+  </section>
+</main>
+<footer><div id="bar" hidden="hidden"><i></i></div><span id="progress"></span><button id="stop" hidden="hidden">停止</button></footer>
+<script src="transfer.js"></script>
+</body>
+</html>
