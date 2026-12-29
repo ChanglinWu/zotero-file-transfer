@@ -23,7 +23,7 @@ description: 在两台电脑之间搬运 Zotero 附件的原文件：一台导�
 
 ## 安装和接通（每台电脑一次，需要用户动手的地方要明说）
 
-1. **装插件**：仓库的 `release/` 里有打包好的 `zotero-file-transfer-<版本>.xpi`。请用户在 Zotero 里打开“工具 → 插件”，把这个文件拖进去。拖不动时，用 `scripts/install_via_run_javascript.js`：请用户打开“工具 → 开发者 → Run JavaScript”，勾上“Run as async function”，把脚本粘进去，把第一行的路径改成 xpi 的实际路径后运行。Windows 上路径用正斜杠，例如 `C:/Users/me/Downloads/zotero-file-transfer-0.1.0.xpi`。需要 Zotero 10。
+1. **装插件**：仓库的 `release/` 里（以及 GitHub 的 Releases 页面）有打包好的 `zotero-file-transfer-<版本>.xpi`。0.2.1 起装过一次后 Zotero 会自动更新。请用户在 Zotero 里打开“工具 → 插件”，把这个文件拖进去。拖不动时，用 `scripts/install_via_run_javascript.js`：请用户打开“工具 → 开发者 → Run JavaScript”，勾上“Run as async function”，把脚本粘进去，把第一行的路径改成 xpi 的实际路径后运行。Windows 上路径用正斜杠，例如 `C:/Users/me/Downloads/zotero-file-transfer-0.1.0.xpi`。需要 Zotero 10。
 2. **接通 AI 入口**：需要 Claude Bridge for Zotero **0.9.6 或更高**（在“工具 → 插件”里看版本；低于 0.9.6 请用户先更新）。0.9.6 起默认允许本插件，两个插件都装上后重新连接 MCP 即可。重连后仍看不到 `transfer_` 工具，说明这台电脑以前改过允许名单：请用户在“设置 → 高级 → 设置编辑器”里找到 `extensions.zotero-claude-bridge.extensions`，在原有内容后面加上 `,file-transfer@changlinwu.zotero`（原来是空的就只填这个 ID），再重连。
 3. **选传输文件夹**：请用户打开 Zotero 的“工具 → 文件搬运…”，点“选择…”，选网盘里的一个专用文件夹（两台电脑选同一个；Windows 上 Google Drive 通常是 `G:\My Drive\...`）。建议在网盘客户端里把它设成“可离线使用”。
 4. **确认**：调用 `transfer_status`。应当看到 `folder.registered: true`、`folder.reachable: true`、`account_known: true`、`ai_entry.connected: true`。

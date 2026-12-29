@@ -594,7 +594,8 @@ Zotero.FileTransfer = new function () {
     autoTimer = Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
     autoTimer.initWithCallback({ notify: () => L.autoCheck("timer") }, AUTO_MS, Ci.nsITimer.TYPE_REPEATING_SLACK);
     autoFirst = setTimeoutCompat(() => L.autoCheck("startup"), AUTO_FIRST_MS);
-    autoObserver = Zotero.Notifier.registerObserver({ notify: (event, type) => { if (type === "sync" && event === "finish") L.autoCheck("after_sync"); } }, ["sync"], "file-transfer");
+    autoObserver = Zotero.Notifier.registerObserver({ notify: (event, type) => { if (type === "sync" && event === "finish") L.autoCheck("after_sync"); } }, ["sync"], "file-transfer", 50);
+    // priority 50: ahead of the default (100). Zotero awaits each observer in turn, so a slow one before us would hold this back; ours returns at once.
   }
   function stopAuto() {
     autoTimer?.cancel(); autoTimer = null; autoFirst?.cancel(); autoFirst = null;

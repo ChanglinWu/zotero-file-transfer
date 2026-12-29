@@ -18,6 +18,9 @@ user_pref("extensions.zotero.firstRun2", false);
 user_pref("extensions.zotero.firstRunGuidance", false);
 user_pref("extensions.zotero.automaticScraperUpdates", false);
 user_pref("extensions.zotero.reportTranslationFailure", false);
+// a fresh profile would otherwise install Zotero's word-processor plugins into the user's Word and LibreOffice
+user_pref("extensions.zoteroMacWordIntegration.skipInstallation", true);
+user_pref("extensions.zoteroOpenOfficeIntegration.skipInstallation", true);
 user_pref("app.update.enabled", false);
 user_pref("app.update.auto", false);
 user_pref("extensions.update.enabled", false);

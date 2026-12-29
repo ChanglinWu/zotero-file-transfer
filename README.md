@@ -4,7 +4,7 @@
 
 它用来补齐“有附件记录、没有文件”的情况，例如 Zotero 的文件同步（WebDAV）传不动的时候。它不是双向同步，不是备份，也不保证以后 WebDAV 上传时不冲突。
 
-版本 0.2.0，MIT，Zotero 10。只处理“我的文库”里的存储型 PDF 附件。
+版本 0.2.1，MIT，Zotero 10。只处理“我的文库”里的存储型 PDF 附件。
 
 ## 它保证什么
 
@@ -100,7 +100,9 @@ Zotero 菜单“工具 → 文件搬运…”。
 
 `release/` 里有打包好的 `zotero-file-transfer-<版本>.xpi`，Windows 和 macOS 用同一个文件。在 Zotero 的“工具 → 插件”里拖进去；拖不动就用 `scripts/install_via_run_javascript.js`（“工具 → 开发者 → Run JavaScript”，勾上 async，粘贴，把第一行的路径改成 xpi 的实际位置后运行）。
 
-自己打包：`./build.sh`（只是把文件压成 zip，没有编译步骤）。
+**自动更新**：从 0.2.1 起，Zotero 会自己从 GitHub 的 [Releases](https://github.com/ChanglinWu/zotero-file-transfer/releases) 检查并安装新版本（和 Claude Bridge 一样），也可以在“工具 → 插件”的齿轮菜单里点“检查更新”。0.2.0 及更早的版本没有更新地址，要手动装一次 0.2.1 或更高的版本，之后才会自动更新。
+
+自己打包：`./build.sh`（只是把文件压成 zip，没有编译步骤；同时生成 `updates.json`）。
 
 ## 给 AI 的操作说明（skill）
 
