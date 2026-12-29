@@ -4,3 +4,5 @@ pref("extensions.file-transfer.folder", "");
 pref("extensions.file-transfer.device", "");
 // When an agent asks to put files back, ask the user in Zotero first. true: do not ask. Changed by the checkbox in the window.
 pref("extensions.file-transfer.auto.import", false);
+// Put files back by itself when another computer's batch arrives in the transfer folder. Changed by the checkbox in the window.
+pref("extensions.file-transfer.auto.watch", false);

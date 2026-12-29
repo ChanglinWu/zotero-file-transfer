@@ -105,8 +105,9 @@ test("the plugin's code has no call that deletes, trashes or overwrites", () => 
     const code = fs.readFileSync(path.join(root, f), "utf8").split("\n").filter((l) => !/^\s*(\/\/|\*|\/\*)/.test(l)).map((l) => l.replace(/\/\/.*$/, "")).join("\n");
     for (const re of banned) a.equal(re.test(code), false, `${f}: ${re}`);
   }
-  // the only removals are of this plugin's own menu item and its entry in the bridge's Map
+  // the only removals: this plugin's own menu item, its entry in the bridge's Map, and entries of two Maps in memory
   const all = files.map((f) => fs.readFileSync(path.join(root, f), "utf8")).join("\n");
-  a.deepEqual(all.match(/\.(remove|delete)\(/g), [".remove(", ".delete(", ".delete("]);
-  a.ok(all.includes("getElementById(MENU)?.remove()") && all.includes("ClaudeBridgeExtensions?.delete(ID)") && all.includes("plans.delete(pid)"));
+  const allowed = ["getElementById(MENU)?.remove()", "ClaudeBridgeExtensions?.delete(ID)", "plans.delete(pid)", "byKey.delete(key)"];
+  let rest = all; for (const x of allowed) { a.ok(rest.includes(x), x); rest = rest.split(x).join(""); }
+  a.equal(/\.(remove|delete)\(/.test(rest), false);
 });

@@ -53,8 +53,10 @@ Zotero.FileTransfer = new function () {
   this.init = function (o) {
     version = o.version;
     if (!C.isDevice(getPref("device") || "")) setPref("device", randomHex(4));
+    if (L.autoEnabled()) startAuto();
   };
   this.shutdown = function () {
+    stopAuto();
     if (win && !win.closed) win.close();
     if (libs) { for (const l of Object.values(libs)) try { l.close(); } catch (e) {} libs = null; }
   };
@@ -286,7 +288,7 @@ Zotero.FileTransfer = new function () {
     return r;
   }
   // Every batch in the folder. Only names of the expected shape are looked at; nothing is hashed except the manifest.
-  async function scan({ onlyDevice = null, withEntries = true } = {}) {
+  async function scan({ onlyDevice = null, withEntries = true, light = false } = {}) {
     const k = kit(), out = [];
     const root = await statOrNull(k.root, SHORT_WAIT);
     if (!root || root === TIMED_OUT || root.type !== "directory") fail("现在打不开传输文件夹：" + k.root + "（网盘没有挂上？）", "folder_unreachable");
@@ -306,6 +308,7 @@ Zotero.FileTransfer = new function () {
           const head = C.parseComplete(new TextDecoder().decode(await readBytes(pu().join(dir, "COMPLETE"))));
           if (!head) { b.state = "bad"; b.errors.push("COMPLETE 读不懂"); continue; }
           b.files = head.files; b.bytes = head.bytes; b.created = head.created;
+          if (light) { b.state = "marked"; b.manifestSha256 = head.manifestSha256; continue; } // only the small marker file is read
           const ms = await statOrNull(pu().join(dir, "manifest.jsonl"), SHORT_WAIT);
           if (!ms || ms === TIMED_OUT) { b.state = "waiting"; continue; } // the marker can arrive before the rest
           const bytes = await readBytes(pu().join(dir, "manifest.jsonl"));
@@ -392,6 +395,7 @@ Zotero.FileTransfer = new function () {
     const complete = batches.filter((b) => b.state === "complete");
     const byKey = new Map();
     for (const b of complete) for (const entry of b.entries) (byKey.get(entry.akey) || byKey.set(entry.akey, []).get(entry.akey)).push({ device: b.device, batch: b.batch, entry });
+    if (a.only) { const keep = a.only(complete); for (const key of [...byKey.keys()]) if (!keep.has(key)) byKey.delete(key); } // the automatic import looks only at what is new or still open
     const local = new Map((await localAttachments({ agent: !!a.agent, excludeKeys: a.exclude_keys || [] })).map((r) => [r.akey, r]));
     const allKeys = new Set(await Zotero.DB.columnQueryAsync("SELECT key FROM items WHERE libraryID=?", [libraryID()]));
     const rows = [], picks = new Map();
@@ -574,6 +578,63 @@ Zotero.FileTransfer = new function () {
       reasons: C.tally(results.filter((r) => r.reason), (r) => r.reason), kept_in: dataRoot("withdrawn", planID), details: results };
   });
 
+  // ---- automatic import (off unless the user ticks it in the window) ------------------------
+  // When it is on: every ten minutes, shortly after Zotero starts and after each Zotero sync, the names in the
+  // transfer folder and the small COMPLETE files are read. Only if another computer's batch is new, or files of an
+  // earlier batch were still on their way (or their records had not been synced yet), a plan is made for those
+  // attachments and its "ready" files are placed, by the same steps and checks as an import started by hand.
+  const AUTO_MS = 10 * 60 * 1000, AUTO_FIRST_MS = 60 * 1000;
+  let autoTimer = null, autoFirst = null, autoObserver = null, autoRunning = false, autoStopped = null;
+  const autoFile = () => dataRoot("auto.json");
+  this.autoEnabled = () => !!getPref("auto.watch");
+  // The window's checkbox only
+  this.setAutoWatch = function (on) { setPref("auto.watch", !!on); if (on) { autoStopped = null; startAuto(); L.autoCheck("switched_on"); } else stopAuto(); };
+  function startAuto() {
+    if (autoTimer) return;
+    autoTimer = Cc["@mozilla.org/timer;1"].createInstance(Ci.nsITimer);
+    autoTimer.initWithCallback({ notify: () => L.autoCheck("timer") }, AUTO_MS, Ci.nsITimer.TYPE_REPEATING_SLACK);
+    autoFirst = setTimeoutCompat(() => L.autoCheck("startup"), AUTO_FIRST_MS);
+    autoObserver = Zotero.Notifier.registerObserver({ notify: (event, type) => { if (type === "sync" && event === "finish") L.autoCheck("after_sync"); } }, ["sync"], "file-transfer");
+  }
+  function stopAuto() {
+    autoTimer?.cancel(); autoTimer = null; autoFirst?.cancel(); autoFirst = null;
+    if (autoObserver) { Zotero.Notifier.unregisterObserver(autoObserver); autoObserver = null; }
+  }
+  async function autoState() {
+    try { const o = JSON.parse(await io().readUTF8(autoFile())); return { seen: o.seen || {}, open: Array.isArray(o.open) ? o.open.filter(C.isKey) : [], last: o.last || null }; }
+    catch (e) { return { seen: {}, open: [], last: null }; }
+  }
+  this.autoInfo = async () => ({ enabled: L.autoEnabled(), ...(autoStopped ? { stopped_because: autoStopped } : {}), last: (await autoState()).last });
+  this.autoCheck = async function (trigger) {
+    if (!L.autoEnabled() || autoRunning || autoStopped || busy || syncing() || !L.folder() || !L.identityOrNull()) return { ran: false };
+    autoRunning = true;
+    try {
+      const st = await autoState(), marked = (await scan({ light: true })).filter((b) => !b.mine && b.state === "marked");
+      const isNew = (b) => st.seen[b.device + "/" + b.batch] !== b.manifestSha256;
+      if (!marked.some(isNew) && !st.open.length) return { ran: false, nothing_new: true };
+      const open = new Set(st.open);
+      const view = await L.plan({ only: (complete) => { const keep = new Set(open);
+        for (const b of complete) if (!b.mine && isNew(b)) for (const e of b.entries) keep.add(e.akey); return keep; } });
+      const plan = plans.get(view.plan_id);
+      const done = (view.counts.ready || 0) ? await L.apply(plan.id) : null;
+      if (done?.stopped_because && done.stopped_because !== "sync_running" && done.stopped_because !== "cancelled") autoStopped = done.stopped_because;
+      // still open: not here yet (the cloud drive, or Zotero's data sync), or not reached this time
+      const stillOpen = new Set(plan.rows.filter((r) => r.state === "waiting" || r.state === "no_record").map((r) => r.akey));
+      for (const r of plan.result?.results || []) if (r.result === "waiting" || r.result === "not_done" || r.reason === "sync_running") stillOpen.add(r.akey);
+      for (const m of plan.manifests) { const i = m.lastIndexOf(":"); st.seen[m.slice(0, i)] = m.slice(i + 1); }
+      const placed = done?.placed || 0;
+      const last = placed || !st.last ? { time: nowISO(), trigger, placed, still_open: stillOpen.size, plan: plan.id } : { ...st.last, still_open: stillOpen.size };
+      await io().makeDirectory(dataRoot(), { createAncestors: true, ignoreExisting: true });
+      await io().writeUTF8(autoFile(), JSON.stringify({ seen: st.seen, open: [...stillOpen], last }), { tmpPath: autoFile() + ".tmp" });
+      if (placed) {
+        await io().writeUTF8(dataRoot("auto-log.jsonl"), JSON.stringify({ time: nowISO(), trigger, plan: plan.id, placed, still_open: stillOpen.size }) + "\n", { mode: "appendOrCreate" });
+        try { const pw = new Zotero.ProgressWindow(); pw.changeHeadline("文件搬运"); pw.addDescription(`自动挂回了 ${placed} 个 PDF` + (stillOpen.size ? `，还有 ${stillOpen.size} 个在等` : "")); pw.show(); pw.startCloseTimer(8000); } catch (e) {}
+      }
+      return { ran: true, placed, still_open: stillOpen.size, plan: plan.id };
+    } catch (e) { Zotero.logError(e); return { ran: false, error: String(e.message || e) }; }
+    finally { autoRunning = false; }
+  };
+
   // ---- status ----------------------------------------------------------------------
   this.bridge = function () {
     const listed = String(Zotero.Prefs.get("extensions.zotero-claude-bridge.extensions", true) || "").split(/[\s,]+/).includes(ID);
@@ -587,7 +648,7 @@ Zotero.FileTransfer = new function () {
   }
   this.status = async function ({ agent = false } = {}) {
     const out = { version, device: L.device(), account_known: !!L.identityOrNull(), folder: { registered: !!L.folder(), path: L.folder() || null, reachable: false },
-      busy: L.busy(), no_overwrite_check: selfTested ? "passed" : "not_run_yet: it runs by itself at the start of the first import after Zotero starts; nothing to do beforehand", local: await L.inventory({ agent }), batches: [], interrupted: [], staging_leftovers: await leftovers(), ai_entry: L.bridge() };
+      busy: L.busy(), no_overwrite_check: selfTested ? "passed" : "not_run_yet: it runs by itself at the start of the first import after Zotero starts; nothing to do beforehand", local: await L.inventory({ agent }), batches: [], interrupted: [], staging_leftovers: await leftovers(), auto_import: await L.autoInfo(), ai_entry: L.bridge() };
     if (L.folder()) {
       try {
         const bs = await scan({ withEntries: false });

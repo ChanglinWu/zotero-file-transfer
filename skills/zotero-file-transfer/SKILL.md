@@ -74,6 +74,14 @@ description: 在两台电脑之间搬运 Zotero 附件的原文件：一台导�
 2. **第一次挂回也先小批**：`transfer_import_plan` 时用 `batches` 只指定一个小批次。挂回前插件会自动做一次“不覆盖改名”的自检（在 Zotero 数据目录的 `file-transfer/selftest/` 里用两个小文件试），不通过就拒绝执行并报 `自检没有通过`。挂回后核对：`placed` 等于预期；在 Zotero 里打开其中两三个 PDF；`transfer_import_plan` 再做一次，这些附件应当变成 `same`。
 3. 把以下内容报告给用户（它们要带回给写这个插件的人）：Windows 版本、Zotero 版本、传输文件夹的路径形式（盘符还是别的）、`transfer_status` 的完整结果、每一步的返回值、任何报错的原文。
 
+## 自动挂回
+
+用户可以在 Zotero 的“工具 → 文件搬运…”窗口里勾上“另一台电脑的新批次到了就自动挂回”。`transfer_status` 的 `auto_import` 显示它是否打开（`enabled`）、上次放进去多少（`last.placed`）、还有多少在等（`last.still_open`）、是否因故障停下（`stopped_because`）。
+
+- 这个开关没有对应的工具，只能由用户改。不要试图用别的办法改它。
+- 它打开时，导出之后不必再发起挂回：另一台电脑会在 10 分钟内或下次 Zotero 同步后自己放进去。可以隔一会儿用 `transfer_status` 或 `transfer_import_plan` 看结果（应当变成 `same`）。
+- `stopped_because` 有值时，把原文报告给用户。
+
 ## 出问题时
 
 | 现象 | 处理 |

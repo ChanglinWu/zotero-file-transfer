@@ -334,5 +334,41 @@ eq("checksums of 4 MiB and 9 MiB files", [[mL[k]["sha256"], mL[k]["md5"], mL[k][
 pL = ev(B, f"return {T}.plan({{batches: [args]}})", f"{exL['device']}/{exL['batch']}"); rL = ev(B, f"return {T}.apply(args)", pL["plan_id"])
 eq("placed and identical", [rL["placed"]] + [ev(B, "return Zotero.__t.file(args,'big.pdf')", k)["sha"] for k in big], [2] + [md5(b) for b in big.values()])
 
+print("12. automatic import: off by default; new batches, late files and late records")
+N = ["EEEE3333", "EEEE4444", "EEEE5555", "EEEE6666", "EEEE7777", "EEEE8888"]
+for k in (N[0], N[1], N[3], N[4], N[5]): ev(B, "return Zotero.__t.att(args)", dict(key=k, parent=pkey(k), filename="paper.pdf", syncState="to_download" if k == N[1] else "in_sync"))
+b_auto = fake("bbbb0002", "20270201T000000Z-0001", [dict(akey=k, body=pdf("auto " + k)) for k in N[:4]])
+held = f"{CLOUD}/{b_auto}/files/{N[3]}"; os.rename(held + ".pdf", held + ".hold")      # N[3]: the cloud drive is late; N[2]: no record on B yet
+got = lambda k: ev(B, "return Zotero.__t.file(args,'paper.pdf')", k)
+auto = lambda why="test": ev(B, f"return {T}.autoCheck(args)", why)
+state = lambda: json.load(open(f"{R}/B{RUN}/data/file-transfer/auto.json"))
+eq("off by default: nothing happens", [ev(B, f"return {T}.autoEnabled()"), auto(), got(N[0]), mcp(B, "transfer_status")["auto_import"]["enabled"]], [False, {"ran": False}, None, False])
+before = ev(B, "return Zotero.__t.allFiles()")
+ev(B, f"Zotero.Prefs.set('extensions.file-transfer.auto.watch', true, true)")           # the pref the checkbox sets; the timers are not needed here
+r = auto("first")
+check("first run: the two files that can be placed are placed", r.get("ran") and r["placed"] >= 2 and got(N[0])["sha"] == md5(pdf("auto " + N[0])) and got(N[1])["sha"] == md5(pdf("auto " + N[1])), json.dumps(r))
+eq("the late file and the missing record stay open, nothing is placed for them", [got(N[2]), got(N[3]), {N[2], N[3]} <= set(state()["open"]), b_auto in state()["seen"]], [None, None, True, True])
+mid = ev(B, "return Zotero.__t.allFiles()")
+eq("files that were there before are unchanged", {k: v for k, v in mid.items() if k in before}, before)
+r = auto("again")
+eq("second run finds nothing new to place", [r.get("placed"), ev(B, "return Zotero.__t.allFiles()") == mid], [0, True])
+os.rename(held + ".hold", held + ".pdf"); ev(B, "return Zotero.__t.att(args)", dict(key=N[2], parent=pkey(N[2]), filename="paper.pdf", syncState="in_sync"))
+r = auto("after_sync")
+eq("the file arrived and the record was synced: both are placed now", [r.get("placed"), got(N[2])["sha"], got(N[3])["sha"], {N[2], N[3]} & set(state()["open"])], [2, md5(pdf("auto " + N[2])), md5(pdf("auto " + N[3])), set()])
+b5 = fake("bbbb0002", "20270201T000100Z-0002", [dict(akey=N[4], body=pdf("auto " + N[4]))])
+ev(B, f"{T}.setAutoWatch(true); await Zotero.Promise.delay(4000)")                      # what the checkbox does: starts the timers and looks once
+eq("ticking the box looks at once", got(N[4]) and got(N[4])["sha"], md5(pdf("auto " + N[4])))
+ev(B, "return Zotero.__t.att(args)", dict(key="FFFF2222", parent=pkey("FFFF2222"), filename="paper.pdf", syncState="in_sync"))
+fake("bbbb0002", "20270201T000200Z-0003", [dict(akey="FFFF2222", body=pdf("auto sync"))])
+ev(B, "await Zotero.Notifier.trigger('finish', 'sync', []); await Zotero.Promise.delay(4000)")
+eq("a finished Zotero sync makes it look", got("FFFF2222") and got("FFFF2222")["sha"], md5(pdf("auto sync")))
+info = mcp(B, "transfer_status")["auto_import"]
+check("status and log", info["enabled"] and info["last"]["placed"] >= 1 and os.path.exists(f"{R}/B{RUN}/data/file-transfer/auto-log.jsonl"), json.dumps(info))
+ev(B, f"{T}.setAutoWatch(false)")
+fake("bbbb0002", "20270201T000300Z-0004", [dict(akey=N[5], body=pdf("auto " + N[5]))])
+ev(B, "await Zotero.Notifier.trigger('finish', 'sync', []); await Zotero.Promise.delay(2500)")
+eq("switched off again: nothing more is placed", [auto(), got(N[5])], [{"ran": False}, None])
+eq("still no item removed or trashed", ev(B, "return Zotero.__t.items()").split("/")[1], "0")
+
 print(f"\n{passed} passed, {failed} failed")
 sys.exit(1 if failed else 0)

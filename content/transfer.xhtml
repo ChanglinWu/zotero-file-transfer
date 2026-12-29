@@ -36,6 +36,13 @@
   </section>
 
   <section>
+    <h2>自动挂回</h2>
+    <label><input type="checkbox" id="watch"/> 另一台电脑的新批次到了就自动挂回</label>
+    <p class="sub">打开后：每 10 分钟、Zotero 启动后一分钟、以及每次 Zotero 同步完，看一眼传输文件夹里有没有新批次。有就按和手动挂回一样的规则放进去，只放到没有文件的位置。</p>
+    <p class="sub" id="watchLast"></p>
+  </section>
+
+  <section>
     <h2>撤回上次挂回</h2>
     <p id="last" class="sub">没有可以撤回的挂回。</p>
     <div class="go"><button id="withdraw" disabled="disabled">撤回…</button><p id="withdrawMsg"></p></div>

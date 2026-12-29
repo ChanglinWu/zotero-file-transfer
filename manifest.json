@@ -1,7 +1,7 @@
 {
   "manifest_version": 2,
   "name": "File Transfer for Zotero (文件搬运)",
-  "version": "0.1.1",
+  "version": "0.2.0",
   "description": "Carry original attachment files between two computers through a cloud-drive folder, and put each back into the same attachment. Never overwrites, never deletes.",
   "author": "Changlin Wu",
   "icons": { "48": "icon.svg", "96": "icon.svg" },

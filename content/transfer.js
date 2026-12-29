@@ -12,7 +12,7 @@ const REASON = { other_library: "来自另一个账户", batches_disagree: "不�
   folder_has_other_files: "附件文件夹里有别的文件", target_appeared: "目标位置刚刚出现了文件", sync_running: "Zotero 正在同步", source_timeout: "读取网盘超时",
   source_missing: "网盘里还没有这个文件", source_incomplete: "网盘里的文件还不完整", checksum_differs: "校验不符", not_a_pdf: "不是 PDF", cancelled: "已停止",
   not_verified_in_journal: "日志里没有确认", attachment_gone: "附件记录不在了", attachment_in_trash: "附件在回收站", path_changed: "路径变了", file_gone: "文件不在了",
-  size_changed: "大小变了", mtime_changed: "修改时间变了", content_changed: "内容变了", zotero_synced_it_since: "Zotero 之后同步过它，说不清是不是当初放的那份", withdrawn_copy_exists: "撤回文件夹里已有同名文件" };
+  size_changed: "大小变了", mtime_changed: "修改时间变了", content_changed: "内容变了", zotero_synced_it_since: "Zotero 之后同步过它，说不清是不是当初放的那份", withdrawn_copy_exists: "撤回文件夹里已有同名文件", selftest_failed: "不覆盖自检没有通过", journal_failed: "写不了日志", rename_unsupported: "系统不支持不覆盖改名" };
 const reasons = (o) => Object.entries(o || {}).map(([k, n]) => `${REASON[k] || k} ${n}`).join("；");
 let plan = null, asked = null;
 
@@ -27,7 +27,9 @@ async function refresh() {
   const b = L.bridge();
   say("ai", b.connected ? "已接通：AI 可以通过 Claude Bridge 调用盘点、导出、挂回预览和挂回。" : !b.installed ? "未接通：这台电脑的 Zotero 没有装 Claude Bridge 插件。手动使用不受影响。"
     : "未接通：Claude Bridge 的允许名单里还没有本插件（extensions.zotero-claude-bridge.extensions）。手动使用不受影响。", "sub");
-  $("auto").checked = A.auto();
+  $("auto").checked = A.auto(); $("watch").checked = L.autoEnabled();
+  const ai = await L.autoInfo();
+  say("watchLast", ai.stopped_because ? `自动挂回已暂停（${REASON[ai.stopped_because] || ai.stopped_because}），重启 Zotero 或重新打勾后再试。` : ai.last ? `上次自动挂回：${ai.last.time.replace("T", " ").slice(0, 16)} UTC，放进去 ${ai.last.placed} 个` + (ai.last.still_open ? `，还有 ${ai.last.still_open} 个在等网盘或数据同步。` : "。") : "", ai.stopped_because ? "sub err" : "sub");
   try {
     const s = await L.status();
     const n = s.local;
@@ -79,6 +81,7 @@ $("withdraw").addEventListener("click", () => act("withdrawMsg", async () => {
   say("withdrawMsg", `已撤回 ${r.withdrawn}/${r.of} 个。` + (reasons(r.reasons) ? " 没动的：" + reasons(r.reasons) + "。" : ""));
 }));
 $("auto").addEventListener("change", () => A.setAuto($("auto").checked));
+$("watch").addEventListener("change", () => L.setAutoWatch($("watch").checked));
 $("stop").addEventListener("click", () => L.cancel());
 $("askYes").addEventListener("click", () => { if (asked) { A.allow(asked.plan); $("ask").hidden = true; asked = null; } });
 $("askNo").addEventListener("click", () => { if (asked) { A.deny(asked.plan); $("ask").hidden = true; asked = null; } });
